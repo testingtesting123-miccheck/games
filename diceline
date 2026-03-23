@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dice Line Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Roboto', sans-serif; }
+  body { background: #fff; color: #111; }
+  #app { padding: 1rem; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  h1 { font-size: 22px; font-weight: 500; margin-bottom: 0.5rem; }
+  .btn { cursor: pointer; background: transparent; border: 1px solid #ccc; border-radius: 8px; padding: 10px 20px; font-size: 15px; color: #111; font-family: 'Roboto', sans-serif; transition: background 0.15s; }
+  .btn:hover { background: #f5f5f5; }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: #e6f1fb; color: #185FA5; border-color: #85b7eb; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-danger { background: #fcebeb; color: #A32D2D; border-color: #f09595; }
+  .btn-danger:hover { opacity: 0.85; }
+  .level-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 1.5rem; }
+  .level-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 12px; padding: 1.5rem 1rem; text-align: center; cursor: pointer; transition: border-color 0.15s; }
+  .level-card:hover { border-color: #aaa; background: #f9f9f9; }
+  .level-card .num { font-size: 32px; font-weight: 500; }
+  .level-card .sub { font-size: 13px; color: #777; margin-top: 4px; }
+  .number-line-wrap { overflow-x: auto; padding: 0.5rem 0 0.25rem; }
+  .player-badge { padding: 6px 14px; border-radius: 8px; font-size: 14px; font-weight: 500; }
+  .p1-badge { background: #e6f1fb; color: #185FA5; }
+  .p2-badge { background: #FAEEDA; color: #854F0B; }
+  .status-bar { margin-top: 0.75rem; padding: 10px 14px; border-radius: 8px; background: #f5f5f5; font-size: 14px; color: #555; min-height: 40px; }
+  .status-bar.alert { background: #FAECE7; color: #993C1D; font-weight: 500; }
+  .controls { margin-top: 0.75rem; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .dir-btn { cursor: pointer; background: transparent; border: 1px solid #ccc; border-radius: 8px; padding: 10px 20px; font-size: 15px; color: #111; font-family: 'Roboto', sans-serif; transition: background 0.15s; }
+  .dir-btn:hover { background: #f5f5f5; }
+  .dir-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .dir-btn:disabled:hover { background: transparent; }
+  .guess-area { background: #f5f5f5; border-radius: 12px; padding: 1rem 1.25rem; margin-top: 0.75rem; display: none; }
+  .guess-area.visible { display: block; }
+  .guess-area label { font-size: 14px; color: #555; display: block; margin-bottom: 8px; }
+  .guess-row { display: flex; align-items: center; gap: 10px; }
+  .guess-input { width: 90px; padding: 8px 12px; border: 1.5px solid #ccc; border-radius: 8px; font-size: 22px; font-weight: 500; text-align: center; background: #fff; color: #111; font-family: 'Roboto', sans-serif; }
+  .guess-input.correct { border-color: #1D9E75; background: #E1F5EE; }
+  .guess-input.wrong { border-color: #D85A30; background: #FAECE7; }
+  .tries-left { font-size: 13px; color: #777; }
+  .feedback { font-size: 14px; margin-top: 8px; min-height: 20px; }
+  .feedback.correct { color: #0F6E56; }
+  .feedback.wrong { color: #993C1D; }
+  .feedback.reveal { color: #185FA5; font-weight: 500; }
+  .winner-screen { text-align: center; padding: 2rem 1rem; }
+  .top-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 1rem; flex-wrap: wrap; }
+ 
+  /* 3D spinning die */
+  .die-wrap { width: 90px; height: 90px; perspective: 300px; flex-shrink: 0; cursor: pointer; }
+  .die-cube { width: 90px; height: 90px; position: relative; transform-style: preserve-3d; transition: transform 0.08s linear; }
+  .face { position: absolute; width: 90px; height: 90px; border: 2.5px solid #0C447C; border-radius: 14px; background: #E6F1FB; display: grid; place-items: center; backface-visibility: hidden; }
+  .face .dots { display: grid; gap: 7px; }
+  .dot { width: 13px; height: 13px; border-radius: 50%; background: #185FA5; }
+  .face-1 .dots { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  .face-2 .dots { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .face-2 .dot:nth-child(1) { grid-column:1; grid-row:1; }
+  .face-2 .dot:nth-child(2) { grid-column:2; grid-row:2; }
+  .face-3 .dots { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; }
+  .face-3 .dot:nth-child(1) { grid-column:1; grid-row:1; }
+  .face-3 .dot:nth-child(2) { grid-column:2; grid-row:2; }
+  .face-3 .dot:nth-child(3) { grid-column:3; grid-row:3; }
+  .face-4 .dots { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .face-5 .dots { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; }
+  .face-5 .dot:nth-child(1) { grid-column:1; grid-row:1; }
+  .face-5 .dot:nth-child(2) { grid-column:3; grid-row:1; }
+  .face-5 .dot:nth-child(3) { grid-column:2; grid-row:2; }
+  .face-5 .dot:nth-child(4) { grid-column:1; grid-row:3; }
+  .face-5 .dot:nth-child(5) { grid-column:3; grid-row:3; }
+  .face-6 .dots { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; }
+  .face-front  { transform: rotateY(0deg)   translateZ(45px); }
+  .face-back   { transform: rotateY(180deg)  translateZ(45px); }
+  .face-left   { transform: rotateY(-90deg)  translateZ(45px); }
+  .face-right  { transform: rotateY(90deg)   translateZ(45px); }
+  .face-top    { transform: rotateX(90deg)   translateZ(45px); }
+  .face-bottom { transform: rotateX(-90deg)  translateZ(45px); }
+</style>
+</head>
+<body>
+<div id="app">
+ 
+  <div id="start-screen" class="screen active">
+    <h1>Dice Line</h1>
+    <p style="color:#777;font-size:14px;margin-top:4px;">A two-player number line game. Choose a board to begin.</p>
+    <div class="level-grid">
+      <div class="level-card" onclick="chooseLevel(20)">
+        <div class="num">20</div><div class="sub">10 to 30</div>
+      </div>
+      <div class="level-card" onclick="chooseLevel(50)">
+        <div class="num">50</div><div class="sub">40 to 60</div>
+      </div>
+      <div class="level-card" onclick="showCustom()">
+        <div class="num" style="font-size:22px;margin-top:4px;">Make your<br>own</div>
+        <div class="sub">Pick a center</div>
+      </div>
+    </div>
+    <div id="custom-setup" style="display:none;margin-top:1.5rem;background:#f5f5f5;border-radius:12px;padding:1rem 1.25rem;">
+      <div style="font-size:15px;font-weight:500;margin-bottom:0.75rem;">Custom board</div>
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label style="font-size:14px;color:#777;">Center number</label>
+          <input type="number" id="custom-center" value="35" style="width:80px;padding:6px 10px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#111;font-size:14px;font-family:'Roboto',sans-serif;">
+        </div>
+        <button class="btn btn-primary" onclick="startCustom()">Start game</button>
+      </div>
+      <p style="font-size:12px;color:#777;margin-top:8px;">Board will go from center−10 to center+10</p>
+    </div>
+  </div>
+ 
+  <div id="game-screen" class="screen">
+    <div class="top-bar">
+      <span id="level-label" style="font-size:15px;font-weight:500;"></span>
+      <span style="flex:1"></span>
+      <button class="btn" onclick="goHome()" style="font-size:13px;padding:6px 12px;">← Menu</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:8px;">
+      <span class="player-badge p1-badge" id="p1b">Player 1</span>
+      <span class="player-badge p2-badge" id="p2b">Player 2</span>
+    </div>
+    <div class="number-line-wrap"><svg id="nl"></svg></div>
+    <div class="status-bar" id="status-bar"></div>
+    <div class="controls" id="controls">
+      <div class="die-wrap" id="die-wrap" onclick="handleDieClick()">
+        <div class="die-cube" id="die-cube">
+          <div class="face face-front face-1"><div class="dots"><div class="dot"></div></div></div>
+          <div class="face face-back face-6"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+          <div class="face face-right face-2"><div class="dots"><div class="dot"></div><div class="dot"></div></div></div>
+          <div class="face face-left face-5"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+          <div class="face face-top face-3"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+          <div class="face face-bottom face-4"><div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="btn btn-primary" id="roll-btn" onclick="rollDie()">Roll die</button>
+        <span id="roll-hint" style="font-size:12px;color:#777;">or click the die</span>
+      </div>
+      <div id="dir-btns" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="dir-btn" id="btn-left" onclick="pickDir(-1)">← Left</button>
+        <button class="dir-btn" id="btn-right" onclick="pickDir(1)">Right →</button>
+        <button class="btn btn-danger" id="btn-forfeit" onclick="forfeit()"></button>
+      </div>
+    </div>
+    <div class="guess-area" id="guess-area">
+      <label id="guess-label">Where did you land? Type the number:</label>
+      <div class="guess-row">
+        <input type="number" class="guess-input" id="guess-input" onkeydown="if(event.key==='Enter')submitGuess()">
+        <button class="btn btn-primary" onclick="submitGuess()">Check</button>
+        <span class="tries-left" id="tries-left"></span>
+      </div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+  </div>
+ 
+  <div id="winner-screen" class="screen">
+    <div class="winner-screen">
+      <div style="font-size:48px;margin-bottom:0.5rem;" id="win-icon"></div>
+      <h2 id="win-msg" style="font-size:24px;font-weight:500;margin-bottom:8px;"></h2>
+      <p id="win-sub" style="color:#777;font-size:14px;margin-bottom:1.5rem;"></p>
+      <button class="btn btn-primary" onclick="playAgain()">Play again</button>
+      <button class="btn" onclick="goHome()" style="margin-left:8px;">Change board</button>
+    </div>
+  </div>
+ 
+</div>
+ 
+<script>
+let CENTER=20,MIN=10,MAX=30,TOKEN=CENTER,currentPlayer=1,lastRoll=0;
+let phase='roll',labels={},pendingPos=null,triesLeft=2,savedCenter=null;
+let lineX1,lineX2,lineY=60,tokenShowNumber=true;
+let rollAnim=null;
+ 
+const faceRotations=[
+  null,
+  {x:0,y:0},
+  {x:0,y:-90},
+  {x:-90,y:0},
+  {x:90,y:0},
+  {x:0,y:90},
+  {x:0,y:180}
+];
+ 
+function setDiceFace(n){
+  const cube=document.getElementById('die-cube');
+  const r=faceRotations[n];
+  cube.style.transform='rotateX('+r.x+'deg) rotateY('+r.y+'deg)';
+}
+ 
+function handleDieClick(){if(phase==='roll')rollDie();}
+ 
+function rollDie(){
+  if(phase!=='roll') return;
+  lastRoll=Math.floor(Math.random()*6)+1;
+  const cube=document.getElementById('die-cube');
+  let count=0,spins=12;
+  if(rollAnim) clearInterval(rollAnim);
+  rollAnim=setInterval(()=>{
+    count++;
+    const rndX=Math.floor(Math.random()*4)*90;
+    const rndY=Math.floor(Math.random()*4)*90;
+    cube.style.transition='transform 0.05s linear';
+    cube.style.transform='rotateX('+rndX+'deg) rotateY('+rndY+'deg)';
+    if(count>=spins){
+      clearInterval(rollAnim);rollAnim=null;
+      cube.style.transition='transform 0.15s ease-out';
+      setDiceFace(lastRoll);
+      finishRoll();
+    }
+  },60);
+}
+ 
+function finishRoll(){
+  phase='dir';
+  document.getElementById('roll-btn').style.display='none';
+  document.getElementById('roll-hint').style.display='none';
+  showDirButtons();
+  updateStatus();
+}
+ 
+function showCustom(){document.getElementById('custom-setup').style.display='block';}
+function startCustom(){
+  let c=parseInt(document.getElementById('custom-center').value);
+  if(isNaN(c)){alert('Please enter a valid center number.');return;}
+  chooseLevel(c);
+}
+function chooseLevel(center){
+  CENTER=center;MIN=center-10;MAX=center+10;savedCenter=center;
+  resetGame();show('game-screen');
+  document.getElementById('level-label').textContent='Board: '+MIN+' to '+MAX+' (center: '+CENTER+')';
+  buildSVG();updateStatus();
+}
+function goHome(){show('start-screen');}
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function resetGame(){
+  TOKEN=CENTER;currentPlayer=1;lastRoll=0;phase='roll';
+  labels={};pendingPos=null;triesLeft=2;tokenShowNumber=true;
+  if(rollAnim){clearInterval(rollAnim);rollAnim=null;}
+  const cube=document.getElementById('die-cube');
+  cube.style.transition='transform 0.15s ease-out';
+  setDiceFace(1);
+  document.getElementById('dir-btns').style.display='none';
+  document.getElementById('roll-btn').style.display='';
+  document.getElementById('roll-hint').style.display='';
+  document.getElementById('guess-area').classList.remove('visible');
+  document.getElementById('feedback').textContent='';
+  document.getElementById('guess-input').className='guess-input';
+  document.getElementById('status-bar').className='status-bar';
+}
+function buildSVG(){
+  const pxPer=40,pad=48,range=MAX-MIN;
+  const svgW=range*pxPer+pad*2;
+  lineX1=pad;lineX2=pad+range*pxPer;
+  const svg=document.getElementById('nl');
+  svg.setAttribute('width',svgW);svg.setAttribute('height',100);
+  svg.setAttribute('viewBox','0 0 '+svgW+' 100');
+  redrawSVG();
+}
+function unitToX(v){return lineX1+((v-MIN)/(MAX-MIN))*(lineX2-lineX1);}
+function redrawSVG(){
+  const svg=document.getElementById('nl');svg.innerHTML='';
+  const ns='http://www.w3.org/2000/svg';
+  function el(tag,attrs){const e=document.createElementNS(ns,tag);for(let k in attrs)e.setAttribute(k,attrs[k]);return e;}
+  function txt(x,y,s,opts){
+    opts=opts||{};
+    const t=el('text',{x,y,'text-anchor':opts.anchor||'middle','font-size':opts.size||12,fill:opts.fill||'#777','font-family':"'Roboto',sans-serif",'dominant-baseline':'middle'});
+    t.textContent=s;if(opts.weight)t.setAttribute('font-weight',opts.weight);return t;
+  }
+  svg.appendChild(el('line',{x1:lineX1,y1:lineY,x2:lineX2,y2:lineY,stroke:'#aaa','stroke-width':1.5}));
+  svg.appendChild(el('polygon',{points:(lineX1-6)+','+lineY+' '+(lineX1+5)+','+(lineY-5)+' '+(lineX1+5)+','+(lineY+5),fill:'#777'}));
+  svg.appendChild(el('polygon',{points:(lineX2+6)+','+lineY+' '+(lineX2-5)+','+(lineY-5)+' '+(lineX2-5)+','+(lineY+5),fill:'#777'}));
+  for(let v=MIN;v<=MAX;v++){
+    const x=unitToX(v);
+    const isCenter=(v===CENTER);
+    const tickH=isCenter?13:7;
+    svg.appendChild(el('line',{x1:x,y1:lineY-tickH,x2:x,y2:lineY+tickH,stroke:isCenter?'#111':'#aaa','stroke-width':isCenter?2.5:1}));
+    if(isCenter) svg.appendChild(txt(x,lineY+tickH+12,CENTER,{size:13,fill:'#111',weight:500}));
+    if(labels[v]!==undefined){
+      svg.appendChild(el('rect',{x:x-12,y:lineY-tickH-22,width:24,height:16,rx:3,fill:'#B5D4F4'}));
+      svg.appendChild(txt(x,lineY-tickH-14,labels[v],{size:11,fill:'#042C53'}));
+    }
+  }
+  const tx=unitToX(TOKEN);
+  const tc=currentPlayer===1?'#185FA5':'#BA7517';
+  svg.appendChild(el('circle',{cx:tx,cy:lineY-26,r:12,fill:tc}));
+  if(tokenShowNumber){
+    const tt=el('text',{x:tx,y:lineY-26,'text-anchor':'middle','dominant-baseline':'middle','font-size':12,fill:'white','font-family':"'Roboto',sans-serif",'font-weight':500});
+    tt.textContent=TOKEN;svg.appendChild(tt);
+  }
+}
+function isLabeled(v){return v===CENTER||labels[v]!==undefined;}
+function showDirButtons(){
+  const db=document.getElementById('dir-btns');db.style.display='flex';
+  document.getElementById('btn-left').disabled=(TOKEN-lastRoll)<MIN;
+  document.getElementById('btn-right').disabled=(TOKEN+lastRoll)>MAX;
+  document.getElementById('btn-forfeit').textContent='Player '+(currentPlayer===1?2:1)+' wins!';
+}
+function pickDir(dir){
+  if(phase!=='dir') return;
+  const newPos=TOKEN+dir*lastRoll;
+  if(newPos<MIN||newPos>MAX) return;
+  if(isLabeled(newPos)){
+    const sb=document.getElementById('status-bar');
+    sb.textContent='That spot is taken! Choose a different direction.';
+    sb.className='status-bar alert';return;
+  }
+  pendingPos=newPos;TOKEN=newPos;tokenShowNumber=false;phase='guess';
+  document.getElementById('dir-btns').style.display='none';
+  triesLeft=2;
+  document.getElementById('guess-area').classList.add('visible');
+  document.getElementById('guess-input').value='';
+  document.getElementById('guess-input').className='guess-input';
+  document.getElementById('feedback').textContent='';
+  document.getElementById('feedback').className='feedback';
+  document.getElementById('tries-left').textContent='2 tries left';
+  document.getElementById('status-bar').className='status-bar';
+  redrawSVG();
+  setTimeout(()=>{document.getElementById('guess-input').focus();},50);
+  updateStatus();
+}
+function forfeit(){
+  showWinner(currentPlayer===1?2:1,'Player '+currentPlayer+' admitted they could not move to an open spot.');
+}
+function submitGuess(){
+  if(phase!=='guess') return;
+  const val=parseInt(document.getElementById('guess-input').value);
+  const inp=document.getElementById('guess-input');
+  const fb=document.getElementById('feedback');
+  if(isNaN(val)){fb.textContent='Please type a number!';fb.className='feedback wrong';return;}
+  if(val===pendingPos){
+    inp.className='guess-input correct';
+    fb.textContent='Correct! You landed on '+pendingPos+'.';
+    fb.className='feedback correct';
+    document.getElementById('tries-left').textContent='';
+    labels[pendingPos]=pendingPos;tokenShowNumber=true;redrawSVG();
+    setTimeout(()=>{finishTurn();},900);
+  } else {
+    triesLeft--;
+    if(triesLeft>0){
+      inp.className='guess-input wrong';
+      fb.textContent='Not quite — try again!';fb.className='feedback wrong';
+      document.getElementById('tries-left').textContent=triesLeft+' tr'+(triesLeft===1?'y':'ies')+' left';
+      document.getElementById('guess-input').value='';
+      setTimeout(()=>{document.getElementById('guess-input').focus();},50);
+    } else {
+      inp.className='guess-input wrong';
+      fb.textContent='The answer is '+pendingPos+'. Keep practicing!';fb.className='feedback reveal';
+      document.getElementById('tries-left').textContent='';
+      labels[pendingPos]=pendingPos;tokenShowNumber=true;redrawSVG();
+      setTimeout(()=>{finishTurn();},1800);
+    }
+  }
+}
+function finishTurn(){
+  document.getElementById('guess-area').classList.remove('visible');
+  currentPlayer=currentPlayer===1?2:1;phase='roll';
+  document.getElementById('dir-btns').style.display='none';
+  document.getElementById('roll-btn').style.display='';
+  document.getElementById('roll-hint').style.display='';
+  document.getElementById('status-bar').className='status-bar';
+  setDiceFace(1);
+  redrawSVG();updateStatus();
+}
+function showWinner(winner,reason){
+  show('winner-screen');
+  document.getElementById('win-icon').textContent=winner===1?'🔵':'🟡';
+  document.getElementById('win-msg').textContent='Player '+winner+' wins!';
+  document.getElementById('win-sub').textContent=reason;
+}
+function setStatus(msg){document.getElementById('status-bar').textContent=msg;}
+function updateStatus(){
+  const sb=document.getElementById('status-bar');
+  if(sb.className.includes('alert')) return;
+  const p='Player '+currentPlayer;
+  if(phase==='roll') setStatus(p+"'s turn — roll the die!");
+  else if(phase==='dir') setStatus(p+' rolled '+lastRoll+'. Choose a direction, or admit defeat.');
+  else if(phase==='guess') setStatus(p+' moved '+lastRoll+' space'+(lastRoll>1?'s':'')+'. Where did you land?');
+  document.getElementById('p1b').style.opacity=currentPlayer===1?1:0.4;
+  document.getElementById('p2b').style.opacity=currentPlayer===2?1:0.4;
+}
+function playAgain(){chooseLevel(savedCenter);}
+setDiceFace(1);
+</script>
+</body>
+</html>
